@@ -620,13 +620,14 @@ function initEngine() {
     sunLight.shadow.camera.near = 0.5;
     sunLight.shadow.camera.far = 150;
     
-    const d = 40;
+    const d = 70;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
     sunLight.shadow.camera.bottom = -d;
     scene.add(sunLight);
     
+    // 120x120 대형 지면 타일 제작
     const floorGeo = new THREE.BoxGeometry(FLOOR_SIZE, 1, FLOOR_SIZE);
     const floorMat = new THREE.MeshLambertMaterial({ color: 0x59893d });
     floorMesh = new THREE.Mesh(floorGeo, floorMat); 
