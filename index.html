@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>KSMS 블록 세상 v2</title>
+    <!-- Tailwind CSS 및 FontAwesome 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js 및 OrbitControls 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        
+        /* 모바일 및 스마트패드에서 상하단 주소창 버그 및 여백 잘림을 완벽하게 수리하는 CSS 오버라이드 */
+        html, body {
+            height: 100%;
+            height: -webkit-fill-available;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+        }
+        #game-container {
+            width: 100%;
+            height: 100%;
+            height: -webkit-fill-available;
+        }
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        /* 마인크래프트 스타일 단축바 슬롯 효과 */
+        .hotbar-slot {
+            transition: all 0.15s ease;
+        }
+        .hotbar-slot.active {
+            border-color: #ffffff !important;
+            transform: scale(1.1);
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
+            z-index: 10;
+        }
+        /* 줌 슬라이더 디자인 커스텀 */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #f43f5e;
+            cursor: pointer;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="text-white overflow-hidden w-full fixed">
+
+<!-- 첫 화면: 게임 속 하늘과 매칭되는 파스텔 하늘색 배경화면 -->
+<div id="setup-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#8bcbf9] px-4">
+    <!-- 글 상자: 게임의 잔디 바닥 테마와 어울리는 초록 계열 디자인 카드 -->
+    <div class="bg-[#59893d] border-[6px] border-[#466d2e] p-8 rounded-2xl max-w-md w-full text-center shadow-2xl relative">
+        <div class="flex justify-center mb-5 gap-3 items-center">
+            <!-- 픽셀 아트 스타일의 스티브 얼굴 SVG 아이콘 -->
+            <svg width="44" height="44" viewBox="0 0 8 8" class="shadow-md rounded" style="image-rendering: pixelated;">
+                <!-- 머리카락 -->
+                <rect x="0" y="0" width="8" height="2" fill="#4a2c11"/>
+                <rect x="0" y="2" width="1" height="1" fill="#4a2c11"/>
+                <rect x="7" y="2" width="1" height="1" fill="#4a2c11"/>
+                <!-- 피부 기본 -->
+                <rect x="1" y="2" width="6" height="1" fill="#db9c7b"/>
+                <rect x="0" y="3" width="8" height="5" fill="#db9c7b"/>
+                <!-- 양옆 구절 머리 -->
+                <rect x="0" y="3" width="1" height="2" fill="#4a2c11"/>
+                <rect x="7" y="3" width="1" height="2" fill="#4a2c11"/>
+                <!-- 눈 -->
+                <rect x="1" y="4" width="2" height="1" fill="#ffffff"/>
+                <rect x="2" y="4" width="1" height="1" fill="#2633a1"/>
+                <rect x="5" y="4" width="2" height="1" fill="#ffffff"/>
+                <rect x="5" y="4" width="1" height="1" fill="#2633a1"/>
+                <!-- 코 -->
+                <rect x="3" y="5" width="2" height="1" fill="#c4815a"/>
+                <!-- 수염 및 입 -->
+                <rect x="2" y="6" width="4" height="1" fill="#5c3e21"/>
+                <rect x="3" y="7" width="2" height="1" fill="#a65141"/>
+            </svg>
+            <h1 class="text-2xl md:text-3xl font-black tracking-wider text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]">KSMS 블록 세상 v2</h1>
+        </div>
+        
+        <div class="mb-6 relative">
+            <!-- 이름 쓰면 가이드가 자동으로 지워지는 세련된 인풋 상자 -->
+            <input type="text" id="username-input" placeholder="이름을 적어주세요" maxlength="12"
+                   class="w-full bg-[#3d6328] border-4 border-[#2b471b] rounded-lg px-4 py-3 text-white text-lg font-bold text-center focus:outline-none focus:border-yellow-400 placeholder-white/60 transition-all shadow-inner">
+            <p id="error-msg" class="text-rose-200 text-xs font-bold mt-2 hidden"><i class="fa-solid fa-triangle-exclamation mr-1"></i>이름을 한 글자 이상 입력해 주세요!</p>
+        </div>
+        
+        <button id="start-btn" 
+                class="w-full bg-[#fcd34d] hover:bg-[#fbbf24] active:bg-[#f59e0b] text-slate-900 font-extrabold text-xl py-3.5 rounded-lg border-b-4 border-[#d97706] shadow-md active:border-b-0 active:translate-y-1 transition-all">
+            블록 세상 들어가기
+        </button>
+    </div>
+</div>
+
+<div id="game-container" class="relative hidden">
+    <!-- 상단 검정 계열 붉은색 탑 바 -->
+    <div class="absolute top-0 left-0 right-0 h-12 bg-[#210508]/90 border-b border-rose-900/40 flex items-center justify-between px-4 z-40 backdrop-blur-sm">
+        
+        <!-- 왼쪽: 스티브 아이콘 + 타이틀 제목 + 확대축소 조절바 인접 통합 정렬 -->
+        <div class="flex items-center gap-4 flex-shrink-0">
+            <div class="text-white font-black tracking-wider text-sm flex items-center gap-2">
+                <!-- 깜빡임 없는 스티브 얼굴 픽셀 아이콘 -->
+                <svg width="22" height="22" viewBox="0 0 8 8" class="rounded-sm flex-shrink-0" style="image-rendering: pixelated;">
+                    <!-- 머리카락 -->
+                    <rect x="0" y="0" width="8" height="2" fill="#4a2c11"/>
+                    <rect x="0" y="2" width="1" height="1" fill="#4a2c11"/>
+                    <rect x="7" y="2" width="1" height="1" fill="#4a2c11"/>
+                    <!-- 피부 기본 -->
+                    <rect x="1" y="2" width="6" height="1" fill="#db9c7b"/>
+                    <rect x="0" y="3" width="8" height="5" fill="#db9c7b"/>
+                    <!-- 양옆 구절 머리 -->
+                    <rect x="0" y="3" width="1" height="2" fill="#4a2c11"/>
+                    <rect x="7" y="3" width="1" height="2" fill="#4a2c11"/>
+                    <!-- 눈 -->
+                    <rect x="1" y="4" width="2" height="1" fill="#ffffff"/>
+                    <rect x="2" y="4" width="1" height="1" fill="#2633a1"/>
+                    <rect x="5" y="4" width="2" height="1" fill="#ffffff"/>
+                    <rect x="5" y="4" width="1" height="1" fill="#2633a1"/>
+                    <!-- 코 -->
+                    <rect x="3" y="5" width="2" height="1" fill="#c4815a"/>
+                    <!-- 수염 및 입 -->
+                    <rect x="2" y="6" width="4" height="1" fill="#5c3e21"/>
+                    <rect x="3" y="7" width="2" height="1" fill="#a65141"/>
+                </svg>
+                <span class="text-white font-black tracking-wider text-xs sm:text-sm whitespace-nowrap">KSMS 블록 세상 v2</span>
+            </div>
+
+            <!-- 확대/축소 표시 조절바 -->
+            <div class="flex items-center gap-1.5 bg-rose-950/40 border border-rose-900/30 rounded-full px-3 py-1 pointer-events-auto text-rose-300">
+                <i class="fa-solid fa-minus text-xs" title="축소 표시"></i>
+                <input id="zoom-slider" type="range" min="4" max="15" step="0.1" value="9.5" class="w-16 sm:w-28 accent-rose-500 bg-rose-950 h-1 rounded-lg appearance-none cursor-pointer">
+                <i class="fa-solid fa-plus text-xs" title="확대 표시"></i>
+            </div>
+        </div>
+
+        <!-- 오른쪽: 저장, 불러오기, 사진 및 전체화면 버튼 제어 -->
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <!-- 불러오기 전용 숨김 파일 인풋 -->
+            <input type="file" id="file-input" class="hidden" accept=".ksms">
+            
+            <button id="save-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="블록 저장하기">
+                <i class="fa-solid fa-download text-sm"></i>
+            </button>
+            <button id="load-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="블록 불러오기">
+                <i class="fa-solid fa-upload text-sm"></i>
+            </button>
+            <button id="capture-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="화면 스크린샷">
+                <i class="fa-solid fa-camera text-sm"></i>
+            </button>
+            <button id="photo-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="새 탭에서 사진 바로보기">
+                <i class="fa-solid fa-image text-sm"></i>
+            </button>
+            <button id="fullscreen-btn" class="w-8 h-8 rounded bg-rose-950/40 hover:bg-rose-900/60 flex items-center justify-center border border-rose-900/30 text-rose-200 transition-colors pointer-events-auto shadow-md" title="전체화면">
+                <i class="fa-solid fa-expand text-sm"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- 3D 렌더링 캔버스 -->
+    <canvas id="game-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+
+    <!-- 좌측 가상 터치패드 영역 (아래쪽에서 1/3 지점인 bottom-[33%]에 정렬) -->
+    <div class="absolute bottom-[33%] left-12 z-20 pointer-events-auto block touch-none">
+        <div id="mobile-joystick" class="w-32 h-32 bg-slate-850/40 border-4 border-slate-600/60 rounded-xl relative flex items-center justify-center backdrop-blur-xs shadow-xl">
+            <!-- 내측 이동 영역 가시화 -->
+            <div class="absolute w-12 h-12 bg-slate-500/30 border border-slate-400/40 rounded-md"></div>
+            <!-- 실제 유저가 터치 시 이동할 노브 -->
+            <div id="joystick-knob" class="w-14 h-14 bg-slate-300/65 border-2 border-white/80 rounded-lg absolute transition-all duration-75 shadow-lg flex items-center justify-center">
+                <div class="w-6 h-6 bg-slate-500/80 rounded-xs"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 우측 모바일 기능 수직이동 컨트롤러 panel -->
+    <div class="absolute bottom-[33%] right-12 z-20 flex flex-col gap-3.5 items-center touch-none pointer-events-auto">
+        <!-- 점프 버튼 -->
+        <button id="mobile-jump-btn" class="w-16 h-16 bg-slate-850/40 border-4 border-slate-600/60 rounded-xl flex items-center justify-center shadow-lg active:scale-90 transition-all select-none" title="점프">
+            <i class="fa-solid fa-arrow-up text-xl text-white/80"></i>
+        </button>
+        
+        <!-- 기어가기 버튼 -->
+        <button id="mobile-crouch-btn" class="w-16 h-16 bg-slate-850/40 border-4 border-slate-600/60 rounded-xl flex items-center justify-center shadow-lg active:scale-90 transition-all select-none" title="기어가기">
+            <i class="fa-solid fa-arrow-down text-xl text-white/80"></i>
+        </button>
+    </div>
+
+    <!-- 하단 단축바 영역 -->
+    <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-30 w-[95%] max-w-2xl px-2">
+        <div id="hotbar-container" class="bg-slate-850/40 border-4 border-slate-600/60 rounded-xl p-1.5 flex items-center justify-between gap-1 shadow-2xl backdrop-blur-xs overflow-x-auto pointer-events-auto">
+            <!-- 10가지 색의 블록 슬롯 -->
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="0" data-type="block" data-value="#FF0000" title="빨간색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #FF0000;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="1" data-type="block" data-value="#FFA500" title="오렌지색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #FFA500;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="2" data-type="block" data-value="#FFFF00" title="노란색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #FFFF00;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="3" data-type="block" data-value="#008000" title="초록색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #008000;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="4" data-type="block" data-value="#0000FF" title="파란색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #0000FF;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="5" data-type="block" data-value="#4B0082" title="남색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #4B0082;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="6" data-type="block" data-value="#800080" title="보라색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #800080;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="7" data-type="block" data-value="#FFFFFF" title="흰색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner border border-slate-300" style="background-color: #FFFFFF;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="8" data-type="block" data-value="#808080" title="회색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #808080;"></span>
+            </button>
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0" data-index="9" data-type="block" data-value="#000000" title="검정색 블록">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded shadow-inner" style="background-color: #000000;"></span>
+            </button>
+            
+            <button class="hotbar-slot w-10 h-10 md:w-12 md:h-12 rounded-lg border-2 border-slate-600/40 bg-slate-800/10 flex items-center justify-center active:scale-95 flex-shrink-0 relative" data-index="10" data-type="eraser" title="블록 삭제">
+                <span class="w-7 h-7 md:w-8 md:h-8 rounded border-[3px] border-red-500 relative overflow-hidden" style="background-color: transparent;">
+                    <div class="absolute inset-0 bg-red-500 w-[3px] h-[150%] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-45 shadow-sm"></div>
+                </span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 알림 메시지 토스트 -->
+<div id="toast-message" class="fixed top-16 left-1/2 transform -translate-x-1/2 z-50 bg-[#210508]/95 border-2 border-rose-900 rounded-lg px-6 py-3 text-sm font-bold text-white shadow-2xl transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2">
+    <i id="toast-icon" class="fa-solid fa-info-circle text-rose-400"></i>
+    <span id="toast-text">알림 내용</span>
+</div>
+
+<script>
+// 커스텀 마인크래프트 스타일 토스트 표출 기능 (요청에 따라 플레이 중 안내 메시지 완전 소멸을 위해 기능 무력화)
+function showToast(text, isError = false) {
+    // 모든 안내 팝업을 원천 차단하기 위해 동작을 완전히 비활성화합니다.
+}
+
+class SoundEffects {
+    constructor() {
+        this.ctx = null;
+    }
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+    playPlace() {
+        this.init();
+        if (!this.ctx) return;
+        
+        let osc = this.ctx.createOscillator();
+        let gain = this.ctx.createGain();
+        
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.15);
+        
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+        
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.15);
+    }
+    playBreak() {
+        this.init();
+        if (!this.ctx) return;
+        
+        let bufferSize = this.ctx.sampleRate * 0.1;
+        let buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        let data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        
+        let noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        
+        let filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 180;
+        
+        let gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+        
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        
+        noise.start();
+        noise.stop(this.ctx.currentTime + 0.1);
+    }
+}
+const sfx = new SoundEffects();
+
+let scene, camera, renderer, controls;
+let nameplateSprite; // 스티브 이름표
+let characterGroup;  // 캐릭터 그룹 구조
+let steveName = "Steve";
+let floorMesh; // 바닥을 명확히 지정하기 위한 변수
+
+// 이스터에그 발동 상태 플래그 
+let isEasterEgg = false;
+
+// 블록 관리용 데이터
+const blocksMap = new Map(); // key: "x_y_z", value: mesh
+const BLOCK_SIZE = 1;
+const FLOOR_SIZE = 120;
+
+// 액티브 상태 관리
+let selectedToolType = "block"; 
+let selectedColor = "#FF0000";
+let activeHotbarIndex = 0;
+
+// 캐릭터 이동 조작 데이터 (물리 엔진을 위해 gravity 변수 필수)
+const keys = { w: false, a: false, s: false, d: false, flyUp: false, flyDown: false };
+const charPhysics = {
+    position: new THREE.Vector3(0, 0, 0),
+    velocity: new THREE.Vector3(0, 0, 0),
+    speed: 0.1,
+    gravity: 0.007, 
+    isGrounded: true,
+    isCrawling: false, // 포복 및 기어가기 상태 여부
+    crawlProgress: 0, // 0 = 서있음, 1 = 기어감 (포즈 보간용 프레임)
+    height: 1.0 
+};
+
+// 카메라 안정 동기화 추적을 위한 이전 프레임 위치 변수
+const prevCharPos = new THREE.Vector3();
+
+// 가상 조이스틱 (모바일 터치) 컨트롤 상태값
+let touchActive = false;
+let joystickStart = { x: 0, y: 0 };
+let joystickDir = { x: 0, y: 0 };
+
+// 레이캐스터 
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2(0, 0);
+
+function createSteveHeadTextures() {
+    const materials = [];
+    const faces = ['right', 'left', 'top', 'bottom', 'front', 'back'];
+    
+    faces.forEach(face => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        
+        if (face === 'top') {
+            ctx.fillStyle = '#4a2c11'; 
+            ctx.fillRect(0, 0, 64, 64);
+        } else if (face === 'bottom') {
+            ctx.fillStyle = '#db9c7b'; 
+            ctx.fillRect(0, 0, 64, 64);
+        } else if (face === 'front') {
+            ctx.fillStyle = '#db9c7b'; 
+            ctx.fillRect(0, 0, 64, 64);
+            
+            ctx.fillStyle = '#4a2c11'; 
+            ctx.fillRect(0, 0, 64, 16);
+            ctx.fillRect(0, 16, 16, 8);
+            ctx.fillRect(48, 16, 16, 8);
+            
+            ctx.fillStyle = '#ffffff'; 
+            ctx.fillRect(8, 32, 16, 8);
+            ctx.fillRect(40, 32, 16, 8);
+            ctx.fillStyle = '#2633a1';
+            ctx.fillRect(16, 32, 8, 8);
+            ctx.fillRect(40, 32, 8, 8);
+            
+            ctx.fillStyle = '#c4815a'; 
+            ctx.fillRect(24, 36, 16, 12);
+            ctx.fillStyle = '#5c3e21'; 
+            ctx.fillRect(16, 48, 32, 8);
+            ctx.fillStyle = '#a65141'; 
+            ctx.fillRect(24, 52, 16, 4);
+        } else if (face === 'back') {
+            ctx.fillStyle = '#4a2c11'; 
+            ctx.fillRect(0, 0, 64, 64);
+        } else if (face === 'right') {
+            ctx.fillStyle = '#db9c7b'; 
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.fillStyle = '#4a2c11'; 
+            ctx.fillRect(0, 0, 64, 32); 
+            ctx.fillRect(32, 32, 32, 16); 
+        } else if (face === 'left') {
+            ctx.fillStyle = '#db9c7b'; 
+            ctx.fillRect(0, 0, 64, 64);
+            ctx.fillStyle = '#4a2c11'; 
+            ctx.fillRect(0, 0, 64, 32); 
+            ctx.fillRect(0, 32, 32, 16); 
+        }
+        
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        materials.push(new THREE.MeshLambertMaterial({ map: texture }));
+    });
+    
+    return materials;
+}
+
+function createSteveArmTextures() {
+    const materials = [];
+    const faces = ['right', 'left', 'top', 'bottom', 'front', 'back'];
+    
+    faces.forEach(face => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 16;
+        canvas.height = 32; 
+        const ctx = canvas.getContext('2d');
+        
+        if (face === 'top') {
+            ctx.fillStyle = '#00cbc9'; 
+            ctx.fillRect(0, 0, 16, 32);
+        } else if (face === 'bottom') {
+            ctx.fillStyle = '#db9c7b'; 
+            ctx.fillRect(0, 0, 16, 32);
+        } else {
+            ctx.fillStyle = '#00cbc9';
+            ctx.fillRect(0, 0, 16, 13); 
+            ctx.fillStyle = '#db9c7b';
+            ctx.fillRect(0, 13, 16, 19); 
+            
+            ctx.fillStyle = '#00b0af';
+            ctx.fillRect(0, 12, 16, 1);
+        }
+        
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        materials.push(new THREE.MeshLambertMaterial({ map: texture }));
+    });
+    
+    return materials;
+}
+
+function createNameplate(name) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    
+    const fontSize = 33; 
+    ctx.font = `bold ${fontSize}px "Noto Sans KR", sans-serif`;
+    const textMetrics = ctx.measureText(name);
+    const textWidth = textMetrics.width;
+    
+    const margin = 16; 
+    const rectWidth = textWidth + (margin * 2);
+    const rectHeight = fontSize + (margin * 2);
+    
+    const outerBuffer = 4;
+    canvas.width = rectWidth + (outerBuffer * 2);
+    canvas.height = rectHeight + (outerBuffer * 2);
+    
+    ctx.font = `bold ${fontSize}px "Noto Sans KR", sans-serif`;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.beginPath();
+    ctx.roundRect(outerBuffer, outerBuffer, rectWidth, rectHeight, 12);
+    ctx.fill();
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    
+    const centerY = outerBuffer + (rectHeight / 2) + (fontSize * 0.05);
+    ctx.fillText(name, outerBuffer + (rectWidth / 2), centerY);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    const material = new THREE.SpriteMaterial({ map: texture });
+    const sprite = new THREE.Sprite(material);
+    
+    const baseWorldHeight = 0.61875;
+    const aspect = canvas.width / canvas.height;
+    sprite.scale.set(baseWorldHeight * aspect, baseWorldHeight, 1);
+    
+    return sprite;
+}
+
+function buildSteveCharacter() {
+    characterGroup = new THREE.Group();
+    
+    const headGeo = new THREE.BoxGeometry(1, 1, 1);
+    const headMats = createSteveHeadTextures();
+    const head = new THREE.Mesh(headGeo, headMats);
+    head.position.y = 1.5;
+    head.name = "head";
+    head.castShadow = true;
+    characterGroup.add(head);
+    
+    const torsoGeo = new THREE.BoxGeometry(0.8, 0.6, 0.4);
+    const torsoMat = new THREE.MeshLambertMaterial({ color: 0x00cbc9 });
+    const torso = new THREE.Mesh(torsoGeo, torsoMat);
+    torso.position.y = 0.7;
+    torso.name = "torso";
+    torso.castShadow = true;
+    characterGroup.add(torso);
+    
+    const legGeo = new THREE.BoxGeometry(0.35, 0.4, 0.4);
+    legGeo.translate(0, -0.2, 0); 
+    const legMat = new THREE.MeshLambertMaterial({ color: 0x3c4fa5 });
+    
+    const leftLeg = new THREE.Mesh(legGeo, legMat);
+    leftLeg.position.set(-0.2, 0.4, 0); 
+    leftLeg.name = "leftLeg";
+    leftLeg.castShadow = true;
+    characterGroup.add(leftLeg);
+    
+    const rightLeg = new THREE.Mesh(legGeo, legMat);
+    rightLeg.position.set(0.2, 0.4, 0); 
+    rightLeg.name = "rightLeg";
+    rightLeg.castShadow = true;
+    characterGroup.add(rightLeg);
+    
+    const armGeo = new THREE.BoxGeometry(0.18, 0.6, 0.35);
+    armGeo.translate(0, -0.3, 0); 
+    const armMats = createSteveArmTextures();
+    
+    const leftArm = new THREE.Mesh(armGeo, armMats);
+    leftArm.position.set(-0.5, 1.0, 0); 
+    leftArm.name = "leftArm";
+    leftArm.castShadow = true;
+    characterGroup.add(leftArm);
+    
+    const rightArm = new THREE.Mesh(armGeo, armMats);
+    rightArm.position.set(0.5, 1.0, 0); 
+    rightArm.name = "rightArm";
+    rightArm.castShadow = true;
+    characterGroup.add(rightArm);
+    
+    nameplateSprite = createNameplate(steveName);
+    nameplateSprite.position.y = 2.6;
+    nameplateSprite.name = "nameplate";
+    characterGroup.add(nameplateSprite);
+    
+    characterGroup.position.set(0, 0, 0);
+    scene.add(characterGroup);
+    
+    prevCharPos.copy(characterGroup.position);
+}
+
+function initEngine() {
+    const canvas = document.getElementById('game-canvas');
+    
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x8bcbf9);
+    scene.fog = new THREE.FogExp2(0x8bcbf9, 0.012);
+    
+    camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+    
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    
+    controls.maxDistance = 15;
+    controls.minDistance = 4;
+    
+    controls.maxPolarAngle = Math.PI * (70 / 180); 
+    controls.minPolarAngle = 0; 
+    
+    controls.touches = {
+        ONE: THREE.TOUCH.ROTATE,
+        TWO: null
+    };
+    
+    const startDist = 9.5;
+    const rad30 = Math.PI / 6; 
+    camera.position.set(
+        0, 
+        startDist * Math.sin(rad30) + 1.5, 
+        startDist * Math.cos(rad30)
+    );
+    controls.target.set(0, 0, 0); 
+    controls.update();
+    
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+    scene.add(ambientLight);
+    
+    const sunLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    sunLight.position.set(20, 50, 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 0.5;
+    sunLight.shadow.camera.far = 150;
+    
+    const d = 40;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+    
+    const floorGeo = new THREE.BoxGeometry(FLOOR_SIZE, 1, FLOOR_SIZE);
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x59893d });
+    floorMesh = new THREE.Mesh(floorGeo, floorMat); 
+    floorMesh.position.y = -0.5;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+    
+    const gridHelper = new THREE.GridHelper(FLOOR_SIZE, FLOOR_SIZE, 0x466d2e, 0x4d7535);
+    gridHelper.position.y = 0.01;
+    scene.add(gridHelper);
+    
+    buildSteveCharacter();
+}
+
+// 충돌 감지 헬퍼 함수: 수직(Y) 방향 체크 시 벽면 마찰 오차를 피하기 위해 horizontalMargin 적용 가능
+function checkCollision(px, py, pz, forceCrawlCheck = null, horizontalMargin = 0) {
+    const r = 0.35 - horizontalMargin;    
+    
+    const activeCrawling = (forceCrawlCheck !== null) ? forceCrawlCheck : charPhysics.isCrawling;
+    const h = activeCrawling ? 0.85 : 1.95;   
+    
+    const pMinX = px - r;
+    const pMaxX = px + r;
+    const pMinZ = pz - r;
+    const pMaxZ = pz + r;
+    const pMinY = py;
+    const pMaxY = py + h;
+    
+    const minBx = Math.floor(px - 0.35 - 0.5);
+    const maxBx = Math.floor(px + 0.35 + 0.5);
+    const minBy = Math.floor(py - 0.5);
+    const maxBy = Math.floor(py + h + 0.5);
+    const minBz = Math.floor(pz - 0.35 - 0.5);
+    const maxBz = Math.floor(pz + 0.35 + 0.5);
+    
+    for (let x = minBx; x <= maxBx; x++) {
+        for (let y = minBy; y <= maxBy; y++) {
+            for (let z = minBz; z <= maxBz; z++) {
+                const key = `${x + 0.5}_${y + 0.5}_${z + 0.5}`;
+                if (blocksMap.has(key)) {
+                    const bMinX = x;
+                    const bMaxX = x + 1;
+                    const bMinY = y;
+                    const bMaxY = y + 1;
+                    const bMinZ = z;
+                    const bMaxZ = z + 1;
+                    
+                    if (pMaxX > bMinX && pMinX < bMaxX &&
+                        pMaxY > bMinY && pMinY < bMaxY &&
+                        pMaxZ > bMinZ && pMinZ < bMaxZ) {
+                        return true; 
+                    }
+                }
+            }
+        }
+    }
+    return false; 
+}
+
+function handleInteract() {
+    raycaster.setFromCamera(mouse, camera);
+    
+    const intersectables = [floorMesh]; 
+    blocksMap.forEach(mesh => intersectables.push(mesh));
+    
+    const intersects = raycaster.intersectObjects(intersectables);
+    
+    if (intersects.length > 0) {
+        const hit = intersects[0];
+        let targetPos = new THREE.Vector3();
+        
+        if (selectedToolType === "eraser") {
+            if (hit.object !== floorMesh) { 
+                targetPos.copy(hit.object.position);
+            } else {
+                return; 
+            }
+        } else {
+            targetPos.copy(hit.point).add(hit.face.normal.clone().multiplyScalar(0.5));
+            targetPos.x = Math.floor(targetPos.x) + 0.5;
+            targetPos.y = Math.floor(targetPos.y) + 0.5;
+            targetPos.z = Math.floor(targetPos.z) + 0.5;
+            
+            if (targetPos.y < 0.5) targetPos.y = 0.5; 
+        }
+        
+        const distToChar = charPhysics.position.distanceTo(targetPos);
+        
+        if (isEasterEgg || distToChar <= 6.5) { 
+            const limit = FLOOR_SIZE / 2;
+            if (Math.abs(targetPos.x) < limit && Math.abs(targetPos.z) < limit) {
+                const key = `${targetPos.x}_${targetPos.y}_${targetPos.z}`;
+                
+                if (selectedToolType === "eraser") {
+                    const blockMesh = blocksMap.get(key);
+                    if (blockMesh) {
+                        scene.remove(blockMesh);
+                        blockMesh.geometry.dispose();
+                        if (Array.isArray(blockMesh.material)) {
+                            blockMesh.material.forEach(m => m.dispose());
+                        } else {
+                            blockMesh.material.dispose();
+                        }
+                        blocksMap.delete(key);
+                        sfx.playBreak();
+                    }
+                } else {
+                    if (selectedToolType !== "eraser") {
+                        const r = 0.35;
+                        const h = charPhysics.isCrawling ? 0.85 : 1.95;
+                        const pMinX = charPhysics.position.x - r;
+                        const pMaxX = charPhysics.position.x + r;
+                        const pMinZ = charPhysics.position.z - r;
+                        const pMaxZ = charPhysics.position.z + r;
+                        
+                        // 점프 중 발 아래 블록 쌓기 방지: Y축 최소값을 바닥 아래 무한대로 확장해 캐릭터가 있는 기둥(Column) 전체를 막음
+                        const pMinY = -10.0;
+                        const pMaxY = charPhysics.position.y + h;
+                        
+                        const bMinX = targetPos.x - 0.5;
+                        const bMaxX = targetPos.x + 0.5;
+                        const bMinY = targetPos.y - 0.5;
+                        const bMaxY = targetPos.y + 0.5;
+                        const bMinZ = targetPos.z - 0.5;
+                        const bMaxZ = targetPos.z + 0.5;
+                        
+                        if (pMaxX > bMinX && pMinX < bMaxX &&
+                            pMaxY > bMinY && pMinY < bMaxY &&
+                            pMaxZ > bMinZ && pMinZ < bMaxZ) {
+                            return; 
+                        }
+                    }
+
+                    if (!blocksMap.has(key)) {
+                        const geometry = new THREE.BoxGeometry(0.98, 0.98, 0.98); 
+                        const material = new THREE.MeshLambertMaterial({ 
+                            color: selectedColor,
+                        });
+                        
+                        const newBlock = new THREE.Mesh(geometry, material);
+                        newBlock.position.copy(targetPos);
+                        newBlock.castShadow = true;
+                        newBlock.receiveShadow = true;
+                        
+                        scene.add(newBlock);
+                        blocksMap.set(key, newBlock);
+                        sfx.playPlace();
+                    }
+                }
+            }
+        }
+    }
+}
+
+function saveWorldToFile() {
+    const blockData = [];
+    blocksMap.forEach((mesh, key) => {
+        const [x, y, z] = key.split('_').map(Number);
+        const color = "#" + mesh.material.color.getHexString();
+        blockData.push({ x, y, z, color });
+    });
+    
+    const jsonStr = JSON.stringify(blockData, null, 2);
+    const blob = new Blob([jsonStr], { type: "application/json" });
+    
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    const ss = String(now.getSeconds()).padStart(2, '0');
+    const filename = `KSMS-${yy}${mm}${dd}-${hh}${min}${ss}.ksms`;
+    
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+
+function loadWorldFromFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+        try {
+            const blockData = JSON.parse(evt.target.result);
+            if (!Array.isArray(blockData)) {
+                throw new Error("Invalid Format");
+            }
+            
+            blocksMap.forEach((mesh) => {
+                scene.remove(mesh);
+                mesh.geometry.dispose();
+                if (Array.isArray(mesh.material)) {
+                    mesh.material.forEach(m => m.dispose());
+                } else {
+                    mesh.material.dispose();
+                }
+            });
+            blocksMap.clear();
+            
+            blockData.forEach(data => {
+                const key = `${data.x}_${data.y}_${data.z}`;
+                const geometry = new THREE.BoxGeometry(0.98, 0.98, 0.98); 
+                const material = new THREE.MeshLambertMaterial({ color: data.color });
+                const newBlock = new THREE.Mesh(geometry, material);
+                
+                newBlock.position.set(data.x, data.y, data.z);
+                newBlock.castShadow = true;
+                newBlock.receiveShadow = true;
+                
+                scene.add(newBlock);
+                blocksMap.set(key, newBlock);
+            });
+            
+            e.target.value = "";
+            sfx.playPlace(); 
+        } catch (err) {
+            e.target.value = "";
+        }
+    };
+    reader.readAsText(file);
+}
+
+// 점프 트리거
+function handleJumpTrigger() {
+    if (charPhysics.isGrounded) {
+        charPhysics.velocity.y = 0.14;
+        charPhysics.isGrounded = false;
+    }
+}
+
+function setupTouchControls() {
+    const joystick = document.getElementById('mobile-joystick');
+    const knob = document.getElementById('joystick-knob');
+    let isJoyDragging = false;
+    
+    const handleStart = (clientX, clientY) => {
+        isJoyDragging = true;
+        touchActive = true;
+        
+        if (controls) {
+            controls.enableZoom = false;
+            controls.enablePan = false;
+        }
+        
+        const rect = joystick.getBoundingClientRect();
+        joystickStart.x = clientX - (rect.left + rect.width / 2);
+        joystickStart.y = clientY - (rect.top + rect.height / 2);
+    };
+    
+    const handleMove = (clientX, clientY) => {
+        if (!isJoyDragging) return;
+        const rect = joystick.getBoundingClientRect();
+        
+        const curX = clientX - (rect.left + rect.width / 2);
+        const curY = clientY - (rect.top + rect.height / 2);
+        
+        let dx = curX - joystickStart.x;
+        let dy = curY - joystickStart.y;
+        
+        const maxDist = 48;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        if (dist > maxDist) {
+            dx = (dx / dist) * maxDist;
+            dy = (dy / dist) * maxDist;
+        }
+        
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        
+        joystickDir.x = dx / maxDist;
+        joystickDir.y = -dy / maxDist;
+    };
+    
+    const handleEnd = () => {
+        isJoyDragging = false;
+        touchActive = false;
+        
+        if (controls) {
+            controls.enableZoom = true;
+            controls.enablePan = true;
+        }
+        
+        knob.style.transform = `translate(0px, 0px)`;
+        joystickDir.x = 0;
+        joystickDir.y = 0;
+    };
+    
+    joystick.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        joystick.setPointerCapture(e.pointerId);
+        handleStart(e.clientX, e.clientY);
+    });
+    
+    joystick.addEventListener('pointermove', (e) => {
+        if (!isJoyDragging) return;
+        e.stopPropagation();
+        e.preventDefault();
+        handleMove(e.clientX, e.clientY);
+    });
+    
+    const onPointerUp = (e) => {
+        if (!isJoyDragging) return;
+        e.stopPropagation();
+        e.preventDefault();
+        joystick.releasePointerCapture(e.pointerId);
+        handleEnd();
+    };
+    
+    joystick.addEventListener('pointerup', onPointerUp);
+    joystick.addEventListener('pointercancel', onPointerUp);
+    
+    const jumpBtn = document.getElementById('mobile-jump-btn');
+    jumpBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        keys.flyUp = true;
+        handleJumpTrigger();
+    });
+    const resetJump = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        keys.flyUp = false;
+    };
+    jumpBtn.addEventListener('pointerup', resetJump);
+    jumpBtn.addEventListener('pointercancel', resetJump);
+    jumpBtn.addEventListener('pointerleave', resetJump);
+    
+    const crouchBtn = document.getElementById('mobile-crouch-btn');
+    crouchBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        keys.flyDown = true;
+    });
+    const resetCrouch = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        keys.flyDown = false;
+    };
+    crouchBtn.addEventListener('pointerup', resetCrouch);
+    crouchBtn.addEventListener('pointercancel', resetCrouch);
+    crouchBtn.addEventListener('pointerleave', resetCrouch);
+}
+
+function selectHotbar(index) {
+    activeHotbarIndex = index;
+    const slots = document.querySelectorAll('.hotbar-slot');
+    
+    slots.forEach(slot => slot.classList.remove('active'));
+    
+    const activeSlot = document.querySelector(`.hotbar-slot[data-index="${index}"]`);
+    if (activeSlot) {
+        activeSlot.classList.add('active');
+        if (activeSlot.getAttribute('data-type') === 'eraser') {
+            selectedToolType = 'eraser';
+        } else {
+            selectedToolType = 'block';
+            selectedColor = activeSlot.getAttribute('data-value');
+        }
+    }
+}
+
+function setupEventListeners() {
+    window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        if (key === 'w' || e.key === 'ArrowUp') keys.w = true;
+        if (key === 's' || e.key === 'ArrowDown') keys.s = true;
+        if (key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+        if (key === 'd' || e.key === 'ArrowRight') keys.d = true;
+        if (e.key === ' ') {
+            keys.flyUp = true;
+            handleJumpTrigger();
+            e.preventDefault();
+        }
+        if (e.key === 'Shift') {
+            keys.flyDown = true;
+            e.preventDefault();
+        }
+        
+        if (/[1-9]/.test(e.key)) {
+            selectHotbar(parseInt(e.key) - 1);
+        } else if (e.key === '0') {
+            selectHotbar(9);
+        } else if (e.key === '-' || e.key === '_') {
+            selectHotbar(10);
+        }
+    });
+    
+    window.addEventListener('keyup', (e) => {
+        const key = e.key.toLowerCase();
+        if (key === 'w' || e.key === 'ArrowUp') keys.w = false;
+        if (key === 's' || e.key === 'ArrowDown') keys.s = false;
+        if (key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+        if (key === 'd' || e.key === 'ArrowRight') keys.d = false;
+        if (e.key === ' ') keys.flyUp = false;
+        if (e.key === 'Shift') keys.flyDown = false;
+    });
+
+    const canvas = document.getElementById('game-canvas');
+    let isPointerActive = false;
+    let pointerStartX = 0, pointerStartY = 0;
+    let pointerMoved = false;
+    
+    let isTouchRotating = false;
+    let touchRotateStartX = 0;
+    let touchRotateStartY = 0;
+    let activeRotatePointerId = null; 
+    
+    canvas.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return; 
+        
+        isPointerActive = true;
+        pointerMoved = false;
+        pointerStartX = e.clientX;
+        pointerStartY = e.clientY;
+
+        if (e.pointerType === 'touch') {
+            if (activeRotatePointerId === null) {
+                activeRotatePointerId = e.pointerId;
+                isTouchRotating = true;
+                touchRotateStartX = e.clientX;
+                touchRotateStartY = e.clientY;
+                controls.enabled = false; 
+            }
+        }
+        
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+    
+    canvas.addEventListener('pointermove', (e) => {
+        if (!isPointerActive) return;
+        
+        const dx = e.clientX - pointerStartX;
+        const dy = e.clientY - pointerStartY;
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+            pointerMoved = true;
+        }
+
+        if (isTouchRotating && e.pointerType === 'touch' && e.pointerId === activeRotatePointerId) {
+            const deltaX = e.clientX - touchRotateStartX;
+            const deltaY = e.clientY - touchRotateStartY;
+            touchRotateStartX = e.clientX;
+            touchRotateStartY = e.clientY;
+
+            const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
+            const spherical = new THREE.Spherical().setFromVector3(offset);
+
+            spherical.theta -= deltaX * 0.005;
+            spherical.phi -= deltaY * 0.005;
+
+            spherical.phi = Math.max(controls.minPolarAngle, Math.min(controls.maxPolarAngle, spherical.phi));
+            spherical.makeSafe();
+
+            offset.setFromSpherical(spherical);
+            camera.position.copy(controls.target).add(offset);
+            camera.lookAt(controls.target);
+        }
+        
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+    
+    const endTouchRotation = (e) => {
+        if (e && e.pointerId !== activeRotatePointerId) return;
+
+        isPointerActive = false;
+        if (isTouchRotating) {
+            isTouchRotating = false;
+            controls.enabled = true; 
+        }
+        activeRotatePointerId = null;
+    };
+
+    canvas.addEventListener('pointerup', (e) => {
+        if (!isPointerActive) return;
+        
+        const isTargetPointer = (e.pointerId === activeRotatePointerId);
+        endTouchRotation(e);
+        
+        if (!pointerMoved && (e.pointerType === 'mouse' || isTargetPointer)) {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            handleInteract();
+        }
+    });
+
+    canvas.addEventListener('pointercancel', endTouchRotation);
+    canvas.addEventListener('pointerleave', endTouchRotation);
+
+    const uiContainers = [
+        document.getElementById('mobile-joystick'),
+        document.getElementById('mobile-jump-btn'),
+        document.getElementById('mobile-crouch-btn'),
+        document.getElementById('hotbar-container'),
+        document.getElementById('fullscreen-btn'),
+        document.getElementById('capture-btn'),
+        document.getElementById('photo-btn'),
+        document.getElementById('save-btn'),
+        document.getElementById('load-btn'),
+        document.getElementById('zoom-slider')
+    ];
+    uiContainers.forEach(el => {
+        if (el) {
+            el.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+            });
+            el.addEventListener('pointerup', (e) => {
+                e.stopPropagation();
+            });
+        }
+    });
+
+    document.querySelectorAll('.hotbar-slot').forEach(slot => {
+        slot.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const index = parseInt(slot.getAttribute('data-index'));
+            selectHotbar(index);
+        });
+    });
+
+    const zoomSlider = document.getElementById('zoom-slider');
+    
+    const setZoomDistance = (dist) => {
+        const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+        camera.position.copy(controls.target).addScaledVector(dir, dist);
+        controls.update();
+    };
+    
+    zoomSlider.addEventListener('input', (e) => {
+        const targetDist = 19 - parseFloat(e.target.value);
+        setZoomDistance(targetDist);
+    });
+
+    const saveBtn = document.getElementById('save-btn');
+    saveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        saveWorldToFile();
+    });
+
+    const loadBtn = document.getElementById('load-btn');
+    const fileInput = document.getElementById('file-input');
+    loadBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+    });
+    fileInput.addEventListener('change', loadWorldFromFile);
+
+    const captureBtn = document.getElementById('capture-btn');
+    captureBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        
+        renderer.render(scene, camera);
+        const dataURL = renderer.domElement.toDataURL('image/png');
+        
+        const now = new Date();
+        const yy = String(now.getFullYear()).slice(-2);
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const hh = String(now.getHours()).padStart(2, '0');
+        const min = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        const filename = `KSMS-${yy}${mm}${dd}-${hh}${min}${ss}.png`;
+        
+        const downloadLink = document.createElement('a');
+        downloadLink.href = dataURL;
+        downloadLink.download = filename;
+        downloadLink.click();
+    });
+
+    const photoBtn = document.getElementById('photo-btn');
+    photoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        
+        renderer.render(scene, camera);
+        const dataURL = renderer.domElement.toDataURL('image/png');
+        
+        const newTab = window.open();
+        if (newTab) {
+            newTab.document.write(`
+                <html>
+                <head>
+                    <title>KSMS Photo</title>
+                    <style>
+                        body {
+                            margin: 0;
+                            padding: 0;
+                            background-color: #000000;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            height: 100vh;
+                            overflow: hidden;
+                        }
+                        img {
+                            max-width: 100%;
+                            max-height: 100%;
+                            object-fit: contain;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <img src="${dataURL}" />
+                </body>
+                </html>
+            `);
+            newTab.document.close();
+        }
+    });
+
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    fullscreenBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().then(() => {
+                fullscreenBtn.innerHTML = '<i class="fa-solid fa-compress text-sm"></i>';
+            }).catch(err => {
+                console.log("전체화면 에러: ", err);
+            });
+        } else {
+            document.exitFullscreen().then(() => {
+                fullscreenBtn.innerHTML = '<i class="fa-solid fa-expand text-sm"></i>';
+            });
+        }
+    });
+
+    document.addEventListener('gesturestart', function(e) {
+        e.preventDefault();
+    });
+
+    window.addEventListener('resize', onWindowResize);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', onWindowResize);
+    }
+}
+
+function onWindowResize() {
+    const width = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+}
+
+function lerp(start, end, amt) {
+    return (1 - amt) * start + amt * end;
+}
+
+function updatePhysics() {
+    prevCharPos.copy(charPhysics.position);
+
+    if (keys.flyDown) {
+        charPhysics.isCrawling = true;
+    } else {
+        if (charPhysics.isCrawling) {
+            const isCeilingBlocked = checkCollision(charPhysics.position.x, charPhysics.position.y, charPhysics.position.z, false);
+            if (isCeilingBlocked) {
+                charPhysics.isCrawling = true; 
+            } else {
+                charPhysics.isCrawling = false;
+            }
+        }
+    }
+
+    let moveX = 0;
+    let moveZ = 0;
+    
+    if (keys.w) moveZ -= 1;
+    if (keys.s) moveZ += 1;
+    if (keys.a) moveX -= 1;
+    if (keys.d) moveX += 1;
+    
+    if (touchActive) {
+        moveX = joystickDir.x;
+        moveZ = -joystickDir.y;
+    }
+    
+    const moveVector = new THREE.Vector3(moveX, 0, moveZ);
+    let isMoving = moveVector.lengthSq() > 0;
+    
+    if (isMoving) {
+        moveVector.normalize();
+        
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        camDir.y = 0; 
+        
+        if (camDir.lengthSq() < 0.0001) {
+            camDir.set(0, 0, -1);
+        } else {
+            camDir.normalize();
+        }
+        
+        const camRight = new THREE.Vector3();
+        camRight.crossVectors(camera.up, camDir).normalize().negate();
+        
+        const finalDir = new THREE.Vector3()
+            .addScaledVector(camDir, -moveZ) 
+            .addScaledVector(camRight, moveX); 
+            
+        finalDir.normalize();
+        
+        const currentSpeed = charPhysics.isCrawling ? charPhysics.speed * 0.5 : charPhysics.speed;
+        const targetX = charPhysics.position.x + finalDir.x * currentSpeed;
+        const targetZ = charPhysics.position.z + finalDir.z * currentSpeed;
+        
+        if (!checkCollision(targetX, charPhysics.position.y, charPhysics.position.z)) {
+            charPhysics.position.x = targetX;
+        }
+        if (!checkCollision(charPhysics.position.x, charPhysics.position.y, targetZ)) {
+            charPhysics.position.z = targetZ;
+        }
+        
+        const targetAngle = Math.atan2(finalDir.x, finalDir.z);
+        characterGroup.rotation.y = targetAngle;
+        
+        const time = Date.now() * 0.012;
+        const swing = Math.sin(time) * 0.5;
+        
+        const leftLeg = characterGroup.getObjectByName("leftLeg");
+        const rightLeg = characterGroup.getObjectByName("rightLeg");
+        const leftArm = characterGroup.getObjectByName("leftArm");
+        const rightArm = characterGroup.getObjectByName("rightArm");
+        
+        if (leftLeg) leftLeg.rotation.x = swing;
+        if (rightLeg) rightLeg.rotation.x = -swing;
+        if (leftArm) leftArm.rotation.x = -swing;
+        if (rightArm) rightArm.rotation.x = swing;
+    } else {
+        const leftLeg = characterGroup.getObjectByName("leftLeg");
+        const rightLeg = characterGroup.getObjectByName("rightLeg");
+        const leftArm = characterGroup.getObjectByName("leftArm");
+        const rightArm = characterGroup.getObjectByName("rightArm");
+        
+        if (leftLeg) leftLeg.rotation.x = 0;
+        if (rightLeg) rightLeg.rotation.x = 0;
+        if (leftArm) leftArm.rotation.x = 0;
+        if (rightArm) rightArm.rotation.x = 0;
+    }
+    
+    charPhysics.velocity.y -= charPhysics.gravity;
+    let verticalMove = charPhysics.velocity.y;
+    
+    let testY = charPhysics.position.y + verticalMove;
+    
+    if (testY < 0) {
+        testY = 0;
+        charPhysics.velocity.y = 0;
+        charPhysics.isGrounded = true;
+    } else {
+        if (verticalMove < 0) { 
+            // 하강 시 수평 검사에 0.02의 마진(epsilon) 적용
+            if (checkCollision(charPhysics.position.x, testY, charPhysics.position.z, null, 0.02)) {
+                let highestBlockBelow = -0.5;
+                blocksMap.forEach((mesh, key) => {
+                    const coords = key.split('_').map(Number);
+                    const bx = coords[0];
+                    const by = coords[1];
+                    const bz = coords[2];
+                    if (Math.abs(charPhysics.position.x - bx) < 0.83 && Math.abs(charPhysics.position.z - bz) < 0.83) {
+                        if (by > highestBlockBelow && charPhysics.position.y >= by + 0.4) {
+                            highestBlockBelow = by;
+                        }
+                    }
+                });
+                testY = highestBlockBelow + 0.5;
+                charPhysics.velocity.y = 0;
+                charPhysics.isGrounded = true;
+            } else {
+                charPhysics.isGrounded = false;
+            }
+        } else if (verticalMove > 0) { 
+            // 상승 시 천장 검사에 0.02의 수평 마진 적용
+            if (checkCollision(charPhysics.position.x, testY, charPhysics.position.z, null, 0.02)) {
+                charPhysics.velocity.y = 0;
+                testY = charPhysics.position.y; 
+            }
+        }
+    }
+    
+    charPhysics.position.y = testY;
+    
+    const edgeLimit = FLOOR_SIZE / 2 - 1;
+    if (charPhysics.position.x > edgeLimit) charPhysics.position.x = edgeLimit;
+    if (charPhysics.position.x < -edgeLimit) charPhysics.position.x = -edgeLimit;
+    if (charPhysics.position.z > edgeLimit) charPhysics.position.z = edgeLimit;
+    if (charPhysics.position.z < -edgeLimit) charPhysics.position.z = -edgeLimit;
+    
+    if (charPhysics.position.y > 60.0) {
+        charPhysics.position.y = 60.0;
+        if (charPhysics.velocity.y > 0) {
+            charPhysics.velocity.y = 0;
+        }
+    }
+    
+    characterGroup.position.copy(charPhysics.position);
+    
+    const targetCrawl = charPhysics.isCrawling ? 1.0 : 0.0;
+    charPhysics.crawlProgress = lerp(charPhysics.crawlProgress, targetCrawl, 0.15);
+    
+    const cp = charPhysics.crawlProgress;
+    const time = Date.now() * 0.012; 
+    
+    const head = characterGroup.getObjectByName("head");
+    const torso = characterGroup.getObjectByName("torso");
+    const leftLeg = characterGroup.getObjectByName("leftLeg");
+    const rightLeg = characterGroup.getObjectByName("rightLeg");
+    const leftArm = characterGroup.getObjectByName("leftArm");
+    const rightArm = characterGroup.getObjectByName("rightArm");
+    const nameplate = characterGroup.getObjectByName("nameplate");
+    
+    if (torso && head && leftLeg && rightLeg && leftArm && rightArm) {
+        torso.position.y = lerp(0.7, 0.22, cp);
+        torso.position.z = lerp(0, -0.25, cp);
+        torso.rotation.x = lerp(0, -Math.PI / 2, cp);
+        
+        const wiggle = isMoving ? Math.sin(time) * 0.12 : 0;
+        torso.rotation.y = lerp(0, wiggle, cp);
+        
+        head.position.y = lerp(1.5, 0.32, cp);
+        head.position.z = lerp(0, 0.28, cp);
+        head.rotation.x = lerp(0, 0.18, cp); 
+        head.rotation.y = lerp(0, -wiggle * 0.7, cp); 
+        
+        leftLeg.position.y = lerp(0.4, 0.22, cp);
+        leftLeg.position.z = lerp(0, -0.65, cp);
+        rightLeg.position.y = lerp(0.4, 0.22, cp);
+        rightLeg.position.z = lerp(0, -0.65, cp);
+        
+        leftArm.position.y = lerp(1.0, 0.22, cp);
+        leftArm.position.z = lerp(0, 0.1, cp);
+        rightArm.position.y = lerp(1.0, 0.22, cp);
+        rightArm.position.z = lerp(0, 0.1, cp);
+        
+        const swing = isMoving ? Math.sin(time) * 0.55 : 0;
+        const crawlSwing = isMoving ? Math.sin(time) * 0.45 : 0;
+        
+        leftLeg.rotation.x = lerp(swing, -Math.PI / 2, cp);
+        rightLeg.rotation.x = lerp(-swing, -Math.PI / 2, cp);
+        leftLeg.rotation.y = lerp(0, crawlSwing, cp);
+        rightLeg.rotation.y = lerp(0, -crawlSwing, cp);
+        
+        leftArm.rotation.x = lerp(-swing, -Math.PI / 2, cp);
+        rightArm.rotation.x = lerp(swing, -Math.PI / 2, cp);
+        leftArm.rotation.y = lerp(0, -crawlSwing, cp);
+        rightArm.rotation.y = lerp(0, crawlSwing, cp);
+        
+        if (nameplate) {
+            nameplate.position.y = lerp(2.6, 1.1, cp);
+        }
+    }
+    
+    const targetYOffset = 1.0;
+    const absoluteTarget = charPhysics.position.clone().add(new THREE.Vector3(0, targetYOffset, 0));
+    
+    const offset = new THREE.Vector3().subVectors(camera.position, controls.target);
+    
+    controls.target.copy(absoluteTarget);
+    camera.position.copy(absoluteTarget).add(offset);
+
+    const cameraDist = offset.length();
+
+    const zoomSlider = document.getElementById('zoom-slider');
+    if (zoomSlider && document.activeElement !== zoomSlider) {
+        zoomSlider.value = Math.round(19 - cameraDist);
+    }
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    
+    updatePhysics();
+    
+    if (nameplateSprite) {
+        nameplateSprite.quaternion.copy(camera.quaternion);
+    }
+    
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+const startBtn = document.getElementById('start-btn');
+const usernameInput = document.getElementById('username-input');
+const errorMsg = document.getElementById('error-msg');
+
+function tryEnterGame() {
+    const inputName = usernameInput.value.trim();
+    if (!inputName) {
+        errorMsg.classList.remove('hidden');
+        usernameInput.classList.add('border-rose-500');
+        usernameInput.focus();
+        return;
+    }
+    
+    if (inputName === '쫀지') {
+        steveName = '조기석';
+        isEasterEgg = true;
+    } else {
+        steveName = inputName;
+        isEasterEgg = false;
+    }
+    
+    sfx.init();
+    
+    document.getElementById('setup-modal').classList.add('hidden');
+    document.getElementById('game-container').classList.remove('hidden');
+    
+    initEngine();
+    setupEventListeners();
+    setupTouchControls();
+    selectHotbar(0); 
+    
+    animate();
+
+    setTimeout(onWindowResize, 100);
+    setTimeout(onWindowResize, 300);
+    setTimeout(onWindowResize, 500);
+}
+
+usernameInput.addEventListener('input', () => {
+    if (usernameInput.value.trim()) {
+        errorMsg.classList.add('hidden');
+        usernameInput.classList.remove('border-rose-500');
+    }
+});
+
+startBtn.addEventListener('click', tryEnterGame);
+usernameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        tryEnterGame();
+    }
+});
+</script>
+</body>
+</html>
